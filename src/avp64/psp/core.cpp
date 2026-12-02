@@ -161,8 +161,11 @@ const char* core::get_param(const char* name) {
 }
 
 void core::notify(ocx::u64 eventid, ocx::u64 time_ps) {
+    sc_core::sc_time now = sc_core::sc_time_stamp();
     sc_core::sc_time notify_time = time_from_ps(time_ps);
-    sc_core::sc_time delta = notify_time - sc_core::sc_time_stamp();
+    sc_core::sc_time delta = (notify_time > now) ? (notify_time - now)
+                                                 : sc_core::SC_ZERO_TIME;
+    timer_events[eventid].cancel();
     timer_events[eventid].notify(delta);
 }
 
