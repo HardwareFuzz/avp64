@@ -1198,6 +1198,53 @@ void gic400::cpuif::write_abpr(u32 val) {
     abpr = std::clamp<u32>(ABPR_P::set(val), ABPR_MIN, ABPR_MAX);
 }
 
+u32 gic400::cpuif::read_apr(size_t idx) {
+    static_assert(BPR_MIN == 0,
+                  "NS GICC_APRn view assumes BPR_MIN == 0 (IHI 0048B T4-37)");
+    size_t cpu = get_cpu(*this, "apr");
+    if (m_parent->secure && !in_secure_transaction()) {
+        if (idx >= 2)
+            return 0;
+        return nsapr.bank(cpu, idx + 2);
+    }
+
+    return apr.bank(cpu, idx);
+}
+
+void gic400::cpuif::write_apr(u32 val, size_t idx) {
+    static_assert(BPR_MIN == 0,
+                  "NS GICC_APRn view assumes BPR_MIN == 0 (IHI 0048B T4-37)");
+    size_t cpu = get_cpu(*this, "apr");
+    if (m_parent->secure && !in_secure_transaction()) {
+        if (idx >= 2)
+            return;
+        nsapr.bank(cpu, idx + 2) = val;
+    } else {
+        apr.bank(cpu, idx) = val;
+    }
+
+    rpr.bank(cpu) = get_active_prio(cpu);
+    m_parent->update();
+}
+
+u32 gic400::cpuif::read_nsapr(size_t idx) {
+    if (!m_parent->secure || !in_secure_transaction())
+        return 0;
+
+    size_t cpu = get_cpu(*this, "nsapr");
+    return nsapr.bank(cpu, idx);
+}
+
+void gic400::cpuif::write_nsapr(u32 val, size_t idx) {
+    if (!m_parent->secure || !in_secure_transaction())
+        return;
+
+    size_t cpu = get_cpu(*this, "nsapr");
+    nsapr.bank(cpu, idx) = val;
+    rpr.bank(cpu) = get_active_prio(cpu);
+    m_parent->update();
+}
+
 void gic400::cpuif::write_dir(u32 val) {
     size_t cpu = get_cpu(*this, "dir");
     size_t irq = extract(val, 0, 10); // interrupt id stored in bits [9..0]
@@ -1234,13 +1281,15 @@ u32 gic400::cpuif::get_active_prio(size_t cpu) {
 }
 
 void gic400::cpuif::update_rpr_and_apr(size_t cpu, size_t irq, bool drop) {
-    bool secure = !m_parent->secure || in_secure_transaction();
+    cpu_mask_t cpu_mask = m_parent->get_cpu_mask(cpu, irq);
+    bool use_nsapr = m_parent->secure &&
+                     m_parent->get_irq_group(irq, cpu_mask) == GRP1;
     u32 group_prio = m_parent->get_irq_group_priority(cpu, irq);
     u32 preemption = group_prio >> (BPR_MIN + 1);
     u32 reg = preemption / 32;
     u32 idx = preemption % 32;
 
-    u32& mask = secure ? apr.bank(cpu, reg) : nsapr.bank(cpu, reg);
+    u32& mask = use_nsapr ? nsapr.bank(cpu, reg) : apr.bank(cpu, reg);
     if (drop)
         mask &= ~bit(idx);
     else
@@ -1320,9 +1369,6 @@ gic400::cpuif::cpuif(const sc_module_name& nm):
     abpr.set_secure(m_parent->secure);
     abpr.on_write(&cpuif::write_abpr);
 
-    apr.sync_always();
-    apr.allow_read_write();
-
     aiar.set_banked();
     aiar.allow_read_only();
     aiar.sync_on_read();
@@ -1343,13 +1389,18 @@ gic400::cpuif::cpuif(const sc_module_name& nm):
     ahppir.on_read(&cpuif::read_hppir<true>);
 
     apr.set_banked();
-    apr.sync_never();
-    apr.set_secure(m_parent->secure);
+    apr.sync_always();
     apr.allow_read_write();
+    apr.no_writeback();
+    apr.on_read(&cpuif::read_apr);
+    apr.on_write(&cpuif::write_apr);
 
     nsapr.set_banked();
-    nsapr.sync_never();
+    nsapr.sync_always();
     nsapr.allow_read_write();
+    nsapr.no_writeback();
+    nsapr.on_read(&cpuif::read_nsapr);
+    nsapr.on_write(&cpuif::write_nsapr);
 
     iidr.sync_never();
     iidr.allow_read_only();

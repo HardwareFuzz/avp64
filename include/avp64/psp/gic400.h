@@ -281,6 +281,10 @@ public:
         template <bool ALIAS>
         u32 read_hppir();
         void write_abpr(u32 val);
+        u32 read_apr(size_t idx);
+        void write_apr(u32 val, size_t idx);
+        u32 read_nsapr(size_t idx);
+        void write_nsapr(u32 val, size_t idx);
         u32 read_aiar();
         void write_dir(u32 val);
 
