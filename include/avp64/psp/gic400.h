@@ -364,6 +364,7 @@ public:
         u16 get_lr_vid(size_t lr, size_t cpu) const;
         void set_lr_physid(size_t lr, size_t cpu, u16 phys_id);
         u16 get_lr_physid(size_t lr, size_t cpu);
+        void set_lr_group(size_t lr, size_t cpu, group_mode g);
         group_mode get_lr_group(size_t lr, size_t cpu);
 
         vifctrl(const sc_module_name& nm);
@@ -675,6 +676,11 @@ inline void gic400::vifctrl::set_lr_hw(size_t lr, size_t cpu, bool p) {
 
 inline bool gic400::vifctrl::is_lr_hw(size_t lr, size_t cpu) {
     return m_lr_state[cpu][lr].hw;
+}
+
+inline void gic400::vifctrl::set_lr_group(size_t lr, size_t cpu,
+                                          group_mode g) {
+    m_lr_state[cpu][lr].group = g;
 }
 
 inline gic400::group_mode gic400::vifctrl::get_lr_group(size_t lr,
