@@ -378,22 +378,52 @@ u32 gic400::distif::read_isactiver_spi(size_t idx) {
     return value;
 }
 
+void gic400::distif::write_isactiver_ppi(u32 val) {
+    size_t cpu = get_cpu(*this, "isar");
+
+    u8 mask = bit(cpu);
+    for (size_t irq = 0; irq < NPRV; irq++) {
+        if ((val & bit(irq)) && !is_ns_blocked(irq, mask))
+            m_parent->set_irq_active(irq, true, mask);
+    }
+
+    m_parent->update();
+}
+
+void gic400::distif::write_isactiver_spi(u32 val, size_t idx) {
+    size_t irq = NPRV + idx * 32;
+    for (size_t i = 0; i < 32; i++) {
+        if ((val & bit(i)) && !is_ns_blocked(irq + i, gic400::ALL_CPU))
+            m_parent->set_irq_active(irq + i, true, gic400::ALL_CPU);
+    }
+
+    m_parent->update();
+}
+
 void gic400::distif::write_icactiver_ppi(u32 val) {
     size_t cpu = get_cpu(*this, "icar");
 
     u8 mask = bit(cpu);
-    for (size_t irq = 0; irq < 32; irq++) {
-        if ((val & bit(irq)) && !is_ns_blocked(irq, mask))
+    for (size_t irq = 0; irq < NPRV; irq++) {
+        if ((val & bit(irq)) && !is_ns_blocked(irq, mask)) {
             m_parent->set_irq_active(irq, false, mask);
+            m_parent->set_irq_signaled(irq, false, mask);
+        }
     }
+
+    m_parent->update();
 }
 
 void gic400::distif::write_icactiver_spi(u32 val, size_t idx) {
     size_t irq = NPRV + idx * 32;
     for (size_t i = 0; i < 32; i++) {
-        if ((val & bit(i)) && !is_ns_blocked(irq + i, gic400::ALL_CPU))
+        if ((val & bit(i)) && !is_ns_blocked(irq + i, gic400::ALL_CPU)) {
             m_parent->set_irq_active(irq + i, false, gic400::ALL_CPU);
+            m_parent->set_irq_signaled(irq + i, false, gic400::ALL_CPU);
+        }
     }
+
+    m_parent->update();
 }
 
 u8 gic400::distif::read_ipriority(size_t cpu, size_t irq, u8 prio) {
@@ -768,25 +798,29 @@ gic400::distif::distif(const sc_module_name& nm):
     icpendr_spi.on_write(&distif::write_icpendr_spi);
 
     isactiver_ppi.set_banked();
-    isactiver_ppi.allow_read_only();
-    isactiver_ppi.sync_on_read();
+    isactiver_ppi.sync_always();
+    isactiver_ppi.allow_read_write();
     isactiver_ppi.no_writeback();
     isactiver_ppi.on_read(&distif::read_isactiver_ppi);
+    isactiver_ppi.on_write(&distif::write_isactiver_ppi);
 
-    isactiver_spi.allow_read_only();
-    isactiver_spi.sync_on_read();
+    isactiver_spi.sync_always();
+    isactiver_spi.allow_read_write();
     isactiver_spi.no_writeback();
     isactiver_spi.on_read(&distif::read_isactiver_spi);
+    isactiver_spi.on_write(&distif::write_isactiver_spi);
 
     icactiver_ppi.set_banked();
-    icactiver_ppi.sync_on_write();
+    icactiver_ppi.sync_always();
     icactiver_ppi.allow_read_write();
     icactiver_ppi.no_writeback();
+    icactiver_ppi.on_read(&distif::read_isactiver_ppi);
     icactiver_ppi.on_write(&distif::write_icactiver_ppi);
 
-    icactiver_spi.sync_on_write();
+    icactiver_spi.sync_always();
     icactiver_spi.allow_read_write();
     icactiver_spi.no_writeback();
+    icactiver_spi.on_read(&distif::read_isactiver_spi);
     icactiver_spi.on_write(&distif::write_icactiver_spi);
 
     ipriority_sgi.set_banked();

@@ -176,7 +176,9 @@ public:
         void write_icpendr_spi(u32 value, size_t idx);
 
         u32 read_isactiver_ppi();
+        void write_isactiver_ppi(u32 val);
         u32 read_isactiver_spi(size_t idx);
+        void write_isactiver_spi(u32 val, size_t idx);
 
         void write_icactiver_ppi(u32 value);
         void write_icactiver_spi(u32 value, size_t idx);
