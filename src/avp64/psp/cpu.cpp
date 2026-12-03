@@ -60,7 +60,7 @@ cpu::cpu(const sc_core::sc_module_name& nm):
     // initialize cores and bind interrupts
     for (size_t id = 0; id < ncores; ++id) {
         auto nm = mwr::mkstr("arm%zu", id);
-        m_cores[id] = std::make_shared<core>(nm.c_str(), clusterid, id);
+        m_cores[id] = std::make_shared<core>(nm.c_str(), clusterid, id, ncores);
 
         m_cores[id]->irq[core::INTERRUPT_IRQ].bind(m_gic.irq_out[id]);
         m_cores[id]->irq[core::INTERRUPT_FIQ].bind(m_gic.fiq_out[id]);

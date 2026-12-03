@@ -27,6 +27,7 @@ private:
     sc_core::sc_event m_irqev;
     u64 m_core_id;
     u64 m_proc_id;
+    string m_core_count_str;
     u64 m_run_cycles;
     u64 m_sleep_cycles;
     bool m_transport;
@@ -130,7 +131,8 @@ public:
     core() = delete;
     core(const core&) = delete;
     core& operator=(const core&) = delete;
-    explicit core(const sc_core::sc_module_name& name, u64 procid, u64 coreid);
+    explicit core(const sc_core::sc_module_name& name, u64 procid, u64 coreid,
+                  u64 core_count = 1);
     virtual ~core() override;
     AVP64_KIND(psp::core);
 };

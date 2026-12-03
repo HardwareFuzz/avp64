@@ -157,7 +157,10 @@ const char* core::get_param(const char* name) {
         return "false";
     if (strcmp("tbsize", name) == 0)
         return "8MB";
-    VCML_ERROR("Unimplemented parameter requested");
+    if (strcmp("core_count", name) == 0)
+        return m_core_count_str.c_str();
+    log_debug("unimplemented parameter requested: %s", name);
+    return nullptr;
 }
 
 void core::notify(ocx::u64 eventid, ocx::u64 time_ps) {
@@ -407,12 +410,14 @@ void core::load_symbols() {
     }
 }
 
-core::core(const sc_core::sc_module_name& nm, u64 procid, u64 coreid):
+core::core(const sc_core::sc_module_name& nm, u64 procid, u64 coreid,
+           u64 core_count):
     vcml::processor(nm, CPU_ARCH),
     m_core(nullptr),
     m_irqev("irqev"),
     m_core_id(coreid),
     m_proc_id(procid),
+    m_core_count_str(std::to_string(core_count > 0 ? core_count : 1)),
     m_run_cycles(0),
     m_sleep_cycles(0),
     m_transport(false),
